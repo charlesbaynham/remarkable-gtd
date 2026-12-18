@@ -112,9 +112,21 @@ def test_project_pages_contribute_item_and_capture_entries():
         assert add["bare"] is True
 
 
-def test_summary_page_contributes_nothing():
-    buckets = build_buckets({"projects": [{"name": "P", "items": []}]})
+def test_summary_page_contributes_a_project_row_per_project():
+    buckets = build_buckets({"projects": [
+        {"name": "P", "goal": "G", "items": [{"text": "a"}]},
+        {"name": "Q", "starred": True, "items": []},
+    ]})
     summary = [b for b in buckets if b["kind"] == "summary"][0]
-    assert summary["key"] == "projects"
-    ids = set(tasks_document(buckets, "2026-06-02")["tasks"])
-    assert not any(i.startswith("link") for i in ids)
+    assert summary["key"] == "projects" and summary["scan"] is True
+    tasks = tasks_document(buckets, "2026-06-02")["tasks"]
+    assert not any(i.startswith("link") for i in tasks)
+    # Starred first: Q is P01.
+    assert tasks["P01-SM"] == {
+        "id": "P01-SM", "act": "Q", "proj": "Q", "goal": "", "starred": True,
+        "bucket": "projhead",
+    }
+    assert tasks["P02-SM"] == {
+        "id": "P02-SM", "act": "P", "proj": "P", "goal": "G", "starred": False,
+        "bucket": "projhead",
+    }

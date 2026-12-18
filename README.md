@@ -7,7 +7,7 @@ GTD (Getting Things Done) paper workflow for a reMarkable 2 e-ink tablet.
 Two halves, bridged by a **layout manifest**:
 
 1. **Generation (`gtd-gen`)** — renders a tall, auto-height page per bucket
-   (Inbox / Next Actions / Delegated / Tickler), then a read-only Projects
+   (Inbox / Next Actions / Delegated / Tickler), then a Projects
    summary and one page per project, with a row per task, a QR code per row,
    labelled tick boxes in a right-hand gutter, blank metadata slots and blank
    capture rows. Chromium measures every box and the
@@ -109,7 +109,7 @@ comes back as an orthogonal `new_project` flag, never an action. A project
 created from a row is seeded with **that row's own text as its first and
 only action** — nothing is invented on your behalf.
 
-`projects` adds a read-only summary page — one block per project with its
+`projects` adds a summary page — one row per project (`P01-SM`) with its
 goal, open-item count, current next action and a badge saying which view that
 action is surfaced in (`NA`/`DG`/`SC`/`TK`, or `STALLED`) — followed by one
 page per project. A project page opens with a **project row** (`P01-PJ`,
@@ -121,8 +121,12 @@ routing — ✓ Done, → Deleg, Defer 1w/1m/1q, ✗ Drop, ✦ AI — and DUE/TO
 because a project's step is an ordinary action; lists the checked ones
 struck through; and ends with four blank add-an-action lines
 (`P01-C1`…`P01-C4`).
-The summary is marked `scan: false` in the manifest and the scanner skips it
-entirely.
+Each summary row carries the project row's gutter — ✓ Finish, ★ Star /
+☆ Unstar, ✦ AI — beside the block (outside its tap-to-open link) but not its
+RENAME TO / NEW GOAL slots, which stay on the project's page. It is bucket
+`projhead` in the tasks document, so it reads and applies exactly like
+`P01-PJ`. Sheets printed before the summary had rows mark it `scan: false`
+and the scanner still skips it.
 
 A project entry with `"starred": true` is **starred**: it is printed before
 the unstarred ones (so it is `P01`), with a ★ before its name, and every
@@ -271,8 +275,9 @@ Actions per bucket: inbox `to_next | to_deleg | drop | defer`; next
 a project row only `done`; a blank capture row
 and a New Projects row take the inbox routing verbs (the capture row carries
 no ✦ AI box). `new_project` is set when the NEW box is ticked — a flag, never
-an action. Raw fill ratios stay under `ticks` for auditing. The read-only
-projects summary is returned as `{"page_key", "page_no", "skipped": true}`.
+an action. Raw fill ratios stay under `ticks` for auditing. A `scan: false`
+page (the projects summary on sheets printed before it had rows) is returned
+as `{"page_key", "page_no", "skipped": true}`.
 
 `ai` is set when the ✦ AI box is ticked, and it is not a flag alongside the
 action — it *replaces* it. Such an entry always has `action: "none"` and

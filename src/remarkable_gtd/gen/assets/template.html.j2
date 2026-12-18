@@ -166,6 +166,11 @@
   <span class="k"><span class="kb">✦</span><span class="kl">AI decides this row</span></span>
   <span class="k"><span class="kb">✓</span><span class="kl">Finish = whole project → Done/</span></span>
   <span class="k"><span class="kb">★</span><span class="kl">Star / unstar = pin to the top</span></span>
+{%- elif cat == 'summary' -%}
+  <span class="k"><span class="kb">✓</span><span class="kl">Finish = whole project → Done/</span></span>
+  <span class="k"><span class="kb">★</span><span class="kl">Star / unstar = pin to the top</span></span>
+  <span class="k"><span class="kb">✦</span><span class="kl">AI decides this project</span></span>
+  <span class="k"><span class="kl">Tap a project to open its page</span></span>
 {%- else -%}
   <span class="k"><span class="kb">✓</span><span class="kl">Done</span></span>
   <span class="k"><span class="kb">→</span><span class="kl">Delegate</span></span>
@@ -207,19 +212,35 @@
   {% endif %}
 
   {% if b.kind == 'summary' %}
-  {#- Project summary: a read-only index. Each block links to that
-      project's own page (data-roi link:P01 -> a PDF GoTo annotation). -#}
+  {#- Project summary: one row per project. The block links to that
+      project's own page (data-roi link:P01 -> a PDF GoTo annotation); the
+      gutter beside it, outside the link, is the project row's
+      (✓ Finish, ★, ✦ AI), so P01-SM reads exactly like P01-PJ less the
+      RENAME / GOAL slots, which stay on the project's page. -#}
+  {{ legend('summary') }}
+
   <div class="rows">
     {% for p in b['projects'] %}
-    <div class="proj-block" data-roi="link:{{ p.ref }}">
-      <div class="pname">{% if p.starred %}★ {% endif %}{{ p.name }}</div>
-      {% if p.goal %}<div class="pgoal">{{ p.goal }}</div>{% endif %}
-      <div class="pmeta">
-        <span class="mono">{{ p.ref }} · p{{ p.page_no }}</span>
-        <span class="mono">{{ p.open_count }} open</span>
-        <span class="badge{{ ' stalled' if p.badge == 'STALLED' }}">{{ p.badge }}</span>
+    <div class="row" data-roi="{{ p.id }}:row">
+      <div class="row-top">
+        <div class="rail">
+          <span class="qr" data-roi="{{ p.id }}:qr"><img src="{{ qr(p.id) }}" alt="{{ p.id }}" /></span>
+          <span class="code mono">{{ p.id }}</span>
+        </div>
+        <div class="act-wrap">
+          <div class="proj-block" data-roi="link:{{ p.ref }}">
+            <div class="pname">{% if p.starred %}★ {% endif %}{{ p.name }}</div>
+            {% if p.goal %}<div class="pgoal">{{ p.goal }}</div>{% endif %}
+            <div class="pmeta">
+              <span class="mono">{{ p.ref }} · p{{ p.page_no }}</span>
+              <span class="mono">{{ p.open_count }} open</span>
+              <span class="badge{{ ' stalled' if p.badge == 'STALLED' }}">{{ p.badge }}</span>
+            </div>
+            {% if p.next_action %}<div class="pna"><span class="pl">Next</span>{{ p.next_action }}</div>{% endif %}
+          </div>
+        </div>
+        {{ gutter('projhead', p.id, starred=p.starred) }}
       </div>
-      {% if p.next_action %}<div class="pna"><span class="pl">Next</span>{{ p.next_action }}</div>{% endif %}
     </div>
     {% endfor %}
     {% if not b['projects'] %}<div class="empty">No projects.</div>{% endif %}

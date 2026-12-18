@@ -123,8 +123,17 @@ def test_new_project_box_on_actionable_pages(manifest):
 
 def test_project_pages_and_summary(manifest):
     summary = manifest["pages"][make_page_key("projects", "2026-05-30")]
-    assert summary["scan"] is False
+    assert summary["scan"] is True
     assert summary["bucket"] == "projects"
+    # Each project is a row on the summary with the project row's gutter
+    # (Finish / Star / AI) and no write-in slots.
+    for ref in ("P01", "P02"):
+        rid = f"{ref}-SM"
+        assert {f"{rid}:row", f"{rid}:qr", f"{rid}:done", f"{rid}:star", f"{rid}:ai"} <= set(summary["rois"])
+        assert not any(k.startswith(f"{rid}:slot_") for k in summary["rois"])
+        # the gutter sits outside the tap-to-open link
+        link, star = summary["rois"][f"link:{ref}"], summary["rois"][f"{rid}:star"]
+        assert star["x"] >= link["x"] + link["w"]
     assert {"link:P01", "link:P02", "link:new-projects"} <= set(summary["rois"])
 
     proj = manifest["pages"][make_page_key("project-01", "2026-05-30")]

@@ -2,7 +2,7 @@
 GTD reMarkable Sheet — PDF generator
 =====================================
 Builds the sheet for the reMarkable 2: Inbox / Next Actions / Delegated /
-Tickler, a read-only Projects index, one page per project, and a New
+Tickler, a Projects index (finish, star or ✦ AI a project there), one page per project, and a New
 Projects page of blank rows. Each bucket is ONE page, 157.8 mm wide (the device panel
 width) and exactly as TALL as its content needs — no truncation, no blank
 tails. Every task carries a stable ID + QR fiducial, and a fixed labelled
@@ -132,6 +132,10 @@ def build_project_pages(projects: list[dict]) -> tuple[dict, list[dict]]:
     Actions row, and four blank add-lines ``P01-C1``…``P01-C4`` close the
     page.
 
+    The summary lists every project as a row ``P01-SM`` (also bucket
+    ``projhead``): the project row's ✓ Finish, ★ and ✦ AI boxes, without
+    its RENAME TO / NEW GOAL slots, which stay on the project's own page.
+
     Starred projects (``starred: true``) come first, in their given order,
     then the rest: refs, pages and the summary all follow that order, so
     ``P01`` is always the first starred project.
@@ -202,6 +206,14 @@ def build_project_pages(projects: list[dict]) -> tuple[dict, list[dict]]:
             "capture_items": _capture_items(ref, PROJECT_ADD_LINES, bare=True, proj=name),
         })
         summary_entries.append({
+            # The project's row on the summary: the same project row as
+            # ``P01-PJ`` (✓ Finish, ★, ✦ AI) without the write-in slots, so
+            # a project can be finished, starred or handed to the agent
+            # without turning to its page.
+            "id": f"{ref}-SM",
+            "act": name,
+            "proj": name,
+            "bucket": "projhead",
             "ref": ref,
             "name": name,
             "starred": starred,
@@ -214,9 +226,9 @@ def build_project_pages(projects: list[dict]) -> tuple[dict, list[dict]]:
 
     summary = {
         "key": "projects", "bucket": "projects", "tag": "P", "title": "Projects",
-        "sub": "Outcomes in flight — one page each, overleaf",
+        "sub": "Outcomes in flight — finish or star them here, one page each overleaf",
         "count_label": f"{len(projects)} projects",
-        "kind": "summary", "scan": False,
+        "kind": "summary", "scan": True,
         "projects": summary_entries,
     }
     return summary, pages

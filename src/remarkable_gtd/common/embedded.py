@@ -14,6 +14,9 @@ import json
 ATTACH_MANIFEST = "gtd.manifest.json"
 ATTACH_TASKS = "gtd.tasks.json"
 TASKS_SCHEMA = "gtd.tasks/1"
+# What a summary row carries into the tasks document: a project row's keys,
+# not the summary's display extras (badge, open count, page number...).
+_SUMMARY_ROW_KEYS = ("id", "act", "proj", "goal", "starred", "bucket")
 
 
 def attach_state(writer, manifest: dict | None, tasks: dict | None) -> None:
@@ -58,7 +61,8 @@ def tasks_document(buckets: list[dict], the_date: str, context: dict | None = No
     Projects page: its line is a would-be project's first action) and
     ``projhead`` (a project page's project row, standing for the project
     itself: ``proj`` is its name, ``goal`` its goal as printed). The
-    projects summary page is read-only and contributes nothing.
+    projects summary contributes one ``projhead`` row per project,
+    ``P01-SM``, the same project without the RENAME/GOAL slots.
 
     ``context`` (``{"projects": [...], "people": [...]}``) is the vocabulary
     the sheet was printed against; it rides along so the scanner can hand it
@@ -67,7 +71,10 @@ def tasks_document(buckets: list[dict], the_date: str, context: dict | None = No
     out: dict[str, dict] = {}
     for b in buckets:
         if b.get("kind") == "summary":
-            continue  # read-only index page: nothing to scan, nothing to key
+            # The index: one ``projhead`` row per project (``P01-SM``).
+            for t in b.get("projects") or []:
+                out[t["id"]] = {k: t[k] for k in _SUMMARY_ROW_KEYS if k in t}
+            continue
         if b["kind"] == "sectioned":
             groups = [(sec["title"], sec["items"]) for sec in b["sections"]]
             period_of = {"Next week": "week", "Next month": "month", "Next quarter": "quarter"}
