@@ -196,6 +196,8 @@ html, body {
 
 /* ---------- PROJECT PAGES ---------- */
 .proj-block { border-bottom: var(--pen); padding: 2.6mm 0 2.8mm; }
+/* on the summary a block sits inside a row, which draws the rule */
+.row .proj-block { border-bottom: none; padding: 0; }
 .proj-block .pname { font-size: 12pt; font-weight: 700; line-height: 1.2; }
 .proj-block .pgoal { font-size: 8.5pt; font-weight: 500; margin-top: 0.8mm; }
 .proj-block .pmeta { display: flex; align-items: center; gap: 3mm; margin-top: 1.4mm; font-size: 7.5pt; }

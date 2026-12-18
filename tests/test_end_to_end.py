@@ -379,7 +379,7 @@ def test_project_step_delegated_and_project_row_edited(rendered_sheet, manifest,
     assert tasks_doc["tasks"]["P01-PJ"]["proj"] == "EPSRC proposal"
 
 
-def test_summary_page_is_skipped_by_the_scanner(rendered_sheet, manifest, tasks_doc, tmp_path):
+def test_summary_page_is_scanned_by_the_scanner(rendered_sheet, manifest, tasks_doc, tmp_path):
     from remarkable_gtd.scan.sheet import scan_pdf, summarize
 
     pdf_path, _ = rendered_sheet
@@ -388,9 +388,40 @@ def test_summary_page_is_skipped_by_the_scanner(rendered_sheet, manifest, tasks_
     )
     by_key = {p["page_key"]: p for p in decisions["pages"]}
     summary = by_key[make_page_key("projects", "2026-05-30")]
-    assert summary["skipped"] is True
-    assert "tasks" not in summary
+    assert "skipped" not in summary
+    assert [t["id"] for t in summary["tasks"]] == ["P01-SM", "P02-SM"]
+    assert all(t["action"] == "none" and t["qr_verified"] for t in summary["tasks"])
 
     proj = by_key[PROJ_KEY]
     assert proj["project"] == {"index": 1, "name": "EPSRC proposal"}
-    assert summarize(decisions)["skipped"] == 1
+    assert summarize(decisions)["skipped"] == 0
+
+
+def test_projects_finished_starred_and_handed_to_ai_from_the_summary(
+    rendered_sheet, manifest, tasks_doc, tmp_path
+):
+    """The summary carries each project's row: ✓ Finish, ★ and ✦ AI,
+    read exactly like the project row on the project's own page."""
+    key = make_page_key("projects", "2026-05-30")
+    pdf_path, _ = rendered_sheet
+    page = manifest["pages"][key]
+    img = rasterize_page(pdf_path, page["page_no"] - 1)
+    img = paint_ink(img, page, "P01-SM:done", "tick")
+    img = paint_ink(img, page, "P01-SM:star", "tick")
+    img = paint_ink(img, page, "P02-SM:ai", "tick")
+    img = paint_ink(img, page, "P02-SM:done", "tick")
+    img_path = save_png(img, tmp_path / "summary.png")
+
+    decisions = run_scan(img_path, manifest, ScanConfig(), page_key=key, tasks=tasks_doc)
+    tasks = by_id(decisions)
+
+    assert tasks["P01-SM"]["action"] == "done"
+    assert tasks["P01-SM"]["star"] is True
+    assert tasks["P01-SM"]["ai"] is False
+    # ✦ AI: one writer per row — the Finish tick is only a suggestion.
+    assert tasks["P02-SM"]["ai"] is True
+    assert tasks["P02-SM"]["action"] == "none"
+    assert tasks["P02-SM"]["star"] is False
+    assert tasks["P02-SM"]["suggestion"]["action"] == "done"
+    assert tasks_doc["tasks"]["P01-SM"]["bucket"] == "projhead"
+    assert tasks_doc["tasks"]["P01-SM"]["proj"] == "EPSRC proposal"
