@@ -210,11 +210,12 @@ def render_reference(
             rois, render = _measure(page)
             chrome = PdfReader(io.BytesIO(page.pdf(**pdf_args))).pages[0]
             if is_notes:
-                out_page = chrome
+                writer.add_page(chrome)
             else:
-                out_page = body_pages[page_no - 1]
-                out_page.merge_page(chrome)
-            writer.add_page(out_page)
+                # Attach the body page to the writer first, then stamp the
+                # chrome onto it: pypdf 7 no longer merges into a page that
+                # belongs to no writer.
+                writer.add_page(body_pages[page_no - 1]).merge_page(chrome)
             page_entries.append({
                 "key": page_key, "bucket": BUCKET_NOTES if is_notes else BUCKET_BODY,
                 "page_no": page_no, "render": render, "scan": True, "rois": rois,
