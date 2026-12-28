@@ -12,6 +12,8 @@ import json
 import os
 import re
 import subprocess
+import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,6 +21,10 @@ from pathlib import Path
 class RmapiError(RuntimeError):
     """rmapi exited non-zero."""
 
+
+RATE_LIMIT_DELAYS = (15, 30, 60, 120)
+# Total for the whole process, so a long outage cannot run a CI job into its timeout.
+_rate_limit_budget = 600
 
 @dataclass(frozen=True)
 class Entry:
@@ -33,16 +39,22 @@ def _rmapi_cmd() -> list[str]:
 
 
 def _run(args: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
+    global _rate_limit_budget
     cmd = _rmapi_cmd() + args
-    result = subprocess.run(
-        cmd, cwd=str(cwd) if cwd else None, capture_output=True, text=True, check=False
-    )
-    if result.returncode != 0:
-        raise RmapiError(
-            f"{' '.join(cmd)} failed ({result.returncode}): "
-            f"{(result.stderr or result.stdout).strip()[:500]}"
+    delays = iter(RATE_LIMIT_DELAYS)
+    while True:
+        result = subprocess.run(
+            cmd, cwd=str(cwd) if cwd else None, capture_output=True, text=True, check=False
         )
-    return result
+        if result.returncode == 0:
+            return result
+        error = (result.stderr or result.stdout).strip()
+        delay = next(delays, None) if "status 429" in error else None
+        if delay is None or delay > _rate_limit_budget:
+            raise RmapiError(f"{' '.join(cmd)} failed ({result.returncode}): {error[:500]}")
+        _rate_limit_budget -= delay
+        print(f"rmapi rate limited, retrying in {delay}s", file=sys.stderr)
+        time.sleep(delay)
 
 
 def write_config_from_env(path: Path | None = None) -> Path | None:

@@ -68,3 +68,51 @@ def test_write_config_from_env(tmp_path, monkeypatch):
     path = api.write_config_from_env(tmp_path / "c.conf")
     assert json.loads(path.read_text()) == {"devicetoken": "dev123", "usertoken": ""}
     assert os.environ["RMAPI_CONFIG"] == str(path)
+
+
+@pytest.fixture
+def limited_rmapi(tmp_path, monkeypatch):
+    """Returns a factory for an rmapi that answers 429 for its first ``n`` calls."""
+    sleeps: list[int] = []
+    monkeypatch.setattr(api.time, "sleep", sleeps.append)
+    monkeypatch.setattr(api, "_rate_limit_budget", 600)
+    log = tmp_path / "calls.log"
+
+    def make(n: int, error: str = "request failed with status 429"):
+        script = tmp_path / "rmapi"
+        script.write_text(
+            "#!/bin/sh\n"
+            f"echo x >> '{log}'\n"
+            f"[ $(wc -l < '{log}') -le {n} ] && {{ echo '{error}' >&2; exit 1; }}\n"
+            "exit 0\n"
+        )
+        script.chmod(script.stat().st_mode | stat.S_IEXEC)
+        monkeypatch.setenv("RMAPI_BIN", str(script))
+        return sleeps, lambda: len(log.read_text().splitlines())
+
+    return make
+
+
+def test_rate_limit_backs_off_then_succeeds(limited_rmapi):
+    sleeps, calls = limited_rmapi(2)
+    api.remove("x")
+    assert sleeps == [15, 30] and calls() == 3
+
+
+def test_rate_limit_gives_up_and_stops_waiting_once_budget_is_spent(limited_rmapi):
+    sleeps, calls = limited_rmapi(100)
+    for _ in range(4):
+        with pytest.raises(api.RmapiError, match="429"):
+            api.remove("x")
+    assert sum(sleeps) <= 600
+    before = calls()
+    with pytest.raises(api.RmapiError):
+        api.remove("x")
+    assert calls() - before < len(api.RATE_LIMIT_DELAYS) + 1
+
+
+def test_other_errors_are_not_retried(limited_rmapi):
+    sleeps, calls = limited_rmapi(1, "file doesn't exist")
+    with pytest.raises(api.RmapiError):
+        api.remove("x")
+    assert sleeps == [] and calls() == 1
